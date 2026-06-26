@@ -73,6 +73,109 @@ def _run_bell_sampling_worker(combination: tuple, num_repeats: int, output_dir: 
     except Exception as e:
         return f"Failed (runtime error): {filename} with error: {e}"
 
+
+def _run_incremental_fidelity_worker(
+    combination: tuple, output_dir: str, overwrite: bool
+) -> str:
+    """
+    A single-process worker function for bell_sampling_fidelity_convergence_experiment.
+
+    'combination' is a tuple: (
+        g: gs.GraphState,
+        err: error model (str),
+        fidelity: float,
+        shots: int,
+        repeat: int,
+        stab_range: tuple of ints for stabilizers (min, max, step)
+    )
+
+    The process will run and save the data to the output_dir.
+
+    Returns:
+        A status string for logging.
+    """
+    g, err, fid, shots, repeat, stab_range = combination
+    stab_min, stab_max, stab_step = stab_range
+
+    # Construct filename and check for overwrite
+    filename = (
+        f"bell_fidelity_{g.n}q_F{fid:.3f}_err_{err}_shots_{shots}_"
+        f"repeat_{repeat}_stabs_{stab_min}-{stab_max}-{stab_step}.npy"
+    )
+    filepath = os.path.join(output_dir, filename)
+    
+    if not overwrite and os.path.exists(filepath):
+        return f"Skipped (exists): {filename}"
+
+    # Run the actual experiment
+    try:
+        samples = gs.bell_sampling(g, err, fid, shots, seed=shots * repeat)
+        all_fidelities = gs.incremental_fidelity_estimation_via_random_sampling_bitpacked(
+            g, stab_range, samples, shots * repeat
+        )
+
+        # Save the result
+        np.save(filepath, all_fidelities)
+        return f"Saved ({len(all_fidelities)} repeats): {filename}"
+    except Exception as e:
+        return f"Failed (runtime error): {filename} with error: {e}"
+
+
+def bell_sampling_fidelity_convergence_experiment(
+    graphs: Union[gs.GraphState, List[gs.GraphState]],
+    err_model: Union[str, List[str]],
+    fidelity: Union[float, Iterable[float]],
+    num_shots: Union[int, Iterable[int]],
+    num_repeats: int,
+    stabilizer_range: Union[tuple[int, int, int], Iterable[tuple[int, int, int]]],
+    output_dir: str,
+    overwrite: bool = False
+):
+    """
+    Runs a Bell sampling fidelity convergence experiment in parallel for all combinations of parameters. 
+    Each combination is run in a separate process.
+    Arguments can be passed in as either a single instance or as a list and will be expanded.
+    """
+    # Normalize all inputs to be lists
+    graphs_list = [graphs] if isinstance(graphs, gs.GraphState) else list(graphs)
+    err_models = [err_model] if isinstance(err_model, str) else list(err_model)
+    fidelities = [fidelity] if isinstance(fidelity, (float, int)) else list(fidelity)
+    shots_list = [num_shots] if isinstance(num_shots, int) else list(num_shots)
+    repeats = list(range(1, num_repeats + 1))
+    stab_range_list = [stabilizer_range] if isinstance(stabilizer_range, tuple) else list(stabilizer_range)
+
+    # Create the directory for saving results
+    os.makedirs(output_dir, exist_ok=True)
+    print(f"Saving experiment data to: '{output_dir}/'")
+
+    # Create all combinations of the parameters
+    combinations = list(product(graphs_list, err_models, fidelities, shots_list, repeats, stab_range_list))
+    
+    print(f"Starting Bell random sampling experiment for {len(graphs_list)} graph(s), "
+          f"{len(err_models)} error model(s), {len(fidelities)} fidelity value(s), "
+          f"{len(shots_list)} shot setting(s), and {len(stab_range_list)} stabilizer range(s),"
+          f"{num_repeats} times each.")
+    print(f"Total combinations (jobs) to run: {len(combinations)}")
+    
+    # Set up the partial function for the worker
+    worker_partial = partial(
+        _run_incremental_fidelity_worker,
+        output_dir=output_dir,
+        overwrite=overwrite
+    )
+    
+    # Set up and run the multiprocessing pool
+    num_processes = max(1, os.cpu_count() - 2) # Leave some cores free
+    print(f"Running on {num_processes} processes...")
+
+    results = []
+    with mp.Pool(processes=num_processes) as pool:
+        for result in tqdm.tqdm(pool.imap_unordered(worker_partial, combinations), total=len(combinations), desc="Running Experiments"):
+            results.append(result)
+
+    _print_statistics_for_parallelized_experiments(results)
+
+
 def bell_sampling_fidelity_experiment(
     graphs: Union[gs.GraphState, List[gs.GraphState]],
     err_model: Union[str, List[str]],

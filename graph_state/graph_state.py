@@ -1,9 +1,8 @@
 """Module that contains the graph state object and BSQN functions."""
 
-from functools import lru_cache, partial
+from functools import lru_cache
 
 import igraph as ig
-import multiprocess as mp
 import numpy as np
 import stim
 
@@ -341,6 +340,25 @@ def fidelity_estimation_via_random_sampling_bitpacked(g: GraphState, num_stabili
     stabilizers = np.packbits(g.sample_int_stabilizers(num_stabilizers), axis=1, bitorder='little')
     sum_sqrt_cp = np.sum([fn(p) for p in stabilizers])
     return sum_sqrt_cp / len(stabilizers)
+
+
+def incremental_fidelity_estimation_via_random_sampling_bitpacked(
+    g: GraphState, stab_range: tuple[int, int, int], bell_samples: np.ndarray, seed: int = None,
+) -> np.ndarray:
+    def compute_wi(x):
+        return np.sqrt(
+            np.maximum(expectation_value_of_observables_from_bell_bitpacked(x, bell_samples), 0)
+        )
+
+    stab_min, stab_max, stab_step = stab_range
+    stabs = np.packbits(g.sample_int_stabilizers(stab_max, seed), axis=1, bitorder='little')
+
+    return np.array(
+        [
+            np.sum([compute_wi(p) for p in stabs[:stab_n]]) / stab_n
+            for stab_n in range(stab_min, stab_max + stab_step, stab_step)
+        ]
+    )
 
 
 def _post_process_dge_for_complete_graph_overlap(g: GraphState, samples, seed: int = None):
