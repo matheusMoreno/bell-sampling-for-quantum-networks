@@ -187,6 +187,55 @@ def load_bsqn_fidelity_estimation_data(output_dir: str):
     return pd.DataFrame(all_data)
 
 
+def load_bsqn_fidelity_convergence_data(output_dir: str):
+    """
+    Loads all 'fidelity_convergence' data, calculates metrics, and returns a DataFrame.
+    """
+    all_data = []
+    file_pattern = re.compile(
+        r"bell_fidelity_(\d+)q_F([\d.]+)_err_(.*?)_shots_(\d+)_"
+        r"repeat_(\d+)_stabs_(\d+)-(\d+)-(\d+).npy"
+    )
+    
+    if not os.path.isdir(output_dir):
+        print(f"Warning: Fidelity data directory '{output_dir}' not found. Returning empty DataFrame.")
+        return pd.DataFrame()
+
+    files = (
+        os.path.join(r, f)
+        for r, _, filelist in os.walk(output_dir)
+        for f in filelist
+    )
+
+    for filepath in files:
+        match = file_pattern.match(os.path.basename(filepath))
+        if match:
+            qubits, F_str, err, shots, repeat, stab_min, stab_max, stab_step = match.groups()
+            qubits = int(qubits)
+            input_F = float(F_str)
+            shots = int(shots)
+            repeat = int(repeat)
+            stab_min = int(stab_min)
+            stab_max = int(stab_max)
+            stab_step = int(stab_step)
+
+            fidelities_array = np.load(filepath)
+            diffs = np.append(np.array([0]), np.diff(fidelities_array))
+            
+            for i, est_fidelity in enumerate(fidelities_array):
+                all_data.append({
+                    "qubits": qubits,
+                    "input_fidelity": input_F,
+                    "error_model": err,
+                    "shots": shots,
+                    "repeat": repeat,
+                    "numstab": stab_min + i * stab_step,
+                    "estimated_fidelity": est_fidelity,
+                    "estimated_fidelity_diff": diffs[i],
+                })
+    return pd.DataFrame(all_data)
+
+
 def load_bsqn_incremental_sampling_data(output_dir: str) -> pd.DataFrame:
     data = []
     file_pattern = re.compile(
