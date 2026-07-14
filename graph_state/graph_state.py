@@ -38,6 +38,8 @@ class GraphState:
         if graph_type not in [
             "manual",
             "complete",
+            "full-bipartite",
+            "random-bipartite",
             "random-tree",
             "star",
             "path",
@@ -67,6 +69,17 @@ class GraphState:
             self.graph = ig.Graph.Ring(n, circular=False)
         elif graph_type == "ring":
             self.graph = ig.Graph.Ring(n, circular=True)
+        elif graph_type == "full-bipartite":
+            # number of elements in A and B should be specified in edges
+            if edges is None:
+                edges = [(n // 2, n - n // 2)]
+            assert edges[0][0] + edges[0][1] == n
+            self.graph = ig.Graph.Full_Bipartite(edges[0][0], edges[0][1])
+        elif graph_type == "random-bipartite":
+            if edges is None:
+                edges = [(n // 2, n - n // 2)]
+            assert edges[0][0] + edges[0][1] == n
+            self.graph = ig.Graph.Random_Bipartite(edges[0][0], edges[0][1])
         else:  # manual
             # TODO: add some checks
             self.graph = ig.Graph(n=n, edges=edges)

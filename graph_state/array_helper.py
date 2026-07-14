@@ -3,26 +3,24 @@ import numpy as np
 
 def probabilistic_select_rows(arrays, probabilities, seed: int = None):
     """
-    Selects entire rows from a list of 2D NumPy arrays based on probabilities.
+    Selects entire rows from a list of 2D numpy arrays based on probabilities.
 
-    For each row index, one of the four input arrays is chosen based on the
-    probabilities, and the entire row from that chosen array is used for the
-    output.
+    For each row index, one input array is chosen based on the probabilities,
+    and the entire row from that chosen array is used for the output.
 
     Args:
-        arrays (list of np.ndarray): A list of 4 2D NumPy arrays
-                                    of the same shape (M, N).
-        probabilities (list of float): A list of 4 probabilities (p1, p2, p3, p4)
-                                       that sum to 1.
+        arrays (list[np.ndarray]): A list of 2D numpy arrays of the same shape.
+        probabilities (list[float]): A list of probabilities that sum to 1.
+        seed (int, optional): a seed for the randomness.
 
     Returns:
-        np.ndarray: A new 2D NumPy array of shape (M, N).
+        np.ndarray: A new 2D numpy array of shape (M, N).
     """
     # --- Input Validation ---
     if not np.isclose(sum(probabilities), 1.0):
         raise ValueError("Probabilities must sum to 1.")
-    if len(arrays) != 4 or len(probabilities) != 4:
-        raise ValueError("Exactly 4 arrays and 4 probabilities are required.")
+    if not len(arrays) == len(probabilities):
+        raise ValueError("Number of array and probabilities must match.")
 
     # Check if all arrays are 2D and have the same shape
     if any(arr.ndim != 2 for arr in arrays):
@@ -41,7 +39,7 @@ def probabilistic_select_rows(arrays, probabilities, seed: int = None):
     # 2. For each of the M rows, randomly choose an index from [0, 1, 2, 3]
     # based on the provided probabilities. This gives a 1D array of M choices.
     rng = np.random.default_rng(seed=seed)
-    choice_indices = rng.choice(4, size=M, p=probabilities)
+    choice_indices = rng.choice(len(probabilities), size=M, p=probabilities)
 
     # 3. Use NumPy indexing to select the rows.
     # We provide the chosen array index (from choice_indices) for each row index.

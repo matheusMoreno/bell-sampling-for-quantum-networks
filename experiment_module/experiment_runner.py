@@ -328,9 +328,9 @@ def partial_tomo_experiment_parallelized(
 
     _print_statistics_for_parallelized_experiments(results)
 
-def _run_bell_sampling_diagonal_worker(combination: tuple, g: gs.GraphState, num_repeats: int, output_dir: str, overwrite: bool) -> str:
+def _run_bell_sampling_diagonal_worker(combination: tuple, num_repeats: int, output_dir: str, overwrite: bool) -> str:
     # Unpack the combination tuple
-    err, fid, shots = combination
+    g, err, fid, shots = combination
 
     # Construct filename and check for overwrite
     filename = f"bell_diag_{g.n}q_F{fid:.3f}_err_{err}_shots_{shots}.npy"
@@ -363,7 +363,7 @@ def _run_bell_sampling_diagonal_worker(combination: tuple, g: gs.GraphState, num
     return f"Saved ({stacked_diags.shape}): {filename}"
 
 def bell_sampling_diagonal_experiment(
-    g: gs.GraphState,
+    g: Union[gs.GraphState, List[gs.GraphState]],
     err_model: Union[str, List[str]],
     fidelity: Union[float, Iterable[float]],
     num_shots: Union[int, Iterable[int]],
@@ -371,6 +371,7 @@ def bell_sampling_diagonal_experiment(
     output_dir: str,
     overwrite: bool,
 ):
+    graphs = [g] if isinstance(g, gs.GraphState) else list(g)
     err_models = [err_model] if isinstance(err_model, str) else list(err_model)
     fidelities = [fidelity] if isinstance(fidelity, (float, int)) else list(fidelity)
     shots_list = [num_shots] if isinstance(num_shots, int) else list(num_shots)
@@ -380,16 +381,15 @@ def bell_sampling_diagonal_experiment(
     print(f"Saving experiment data to: '{output_dir}/'")
 
     # Create all combinations of the parameters
-    combinations = list(product(err_models, fidelities, shots_list))
+    combinations = list(product(graphs, err_models, fidelities, shots_list))
     
-    print(f"Starting Bell diagonal experiment for {g.n} qubits, {len(err_models)} error model(s), {len(fidelities)} fidelity value(s), and {len(shots_list)} shot setting(s).")
+    print(f"Starting Bell diagonal experiment for {len(graphs)} graphs, {len(err_models)} error model(s), {len(fidelities)} fidelity value(s), and {len(shots_list)} shot setting(s).")
     print(f"Starting experiment for {len(combinations)} parameter combinations...")
     
     # Set up the partial function for the worker
     worker_partial = partial(
         _run_bell_sampling_diagonal_worker,
         num_repeats=num_repeats,
-        g=g,
         output_dir=output_dir,
         overwrite=overwrite
     )
