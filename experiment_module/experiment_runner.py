@@ -48,7 +48,7 @@ def _run_bell_sampling_worker(combination: tuple, num_repeats: int, output_dir: 
     # Construct filename and check for overwrite
     filename = f"bell_fidelity_{g.n}q_F{fid:.3f}_err_{err}_shots_{shots}_numstab_{numstab}.npy"
     filepath = os.path.join(output_dir, filename)
-    
+
     if not overwrite and os.path.exists(filepath):
         return f"Skipped (exists): {filename}"
 
@@ -66,7 +66,7 @@ def _run_bell_sampling_worker(combination: tuple, num_repeats: int, output_dir: 
         #    samples = gs.bell_sampling(g, err, fid, shots, seed=seed_i)
         #    est_fidelity = gs.fidelity_estimation_via_random_sampling_bitpacked(g, numstab, samples)
         #    all_fidelities.append(est_fidelity)
-            
+
         # Save the result
         np.save(filepath, np.array(all_fidelities))
         return f"Saved ({len(all_fidelities)} repeats): {filename}"
@@ -103,7 +103,7 @@ def _run_incremental_fidelity_worker(
         f"repeat_{repeat}_stabs_{stab_min}-{stab_max}-{stab_step}.npy"
     )
     filepath = os.path.join(output_dir, filename)
-    
+
     if not overwrite and os.path.exists(filepath):
         return f"Skipped (exists): {filename}"
 
@@ -132,7 +132,7 @@ def bell_sampling_fidelity_convergence_experiment(
     overwrite: bool = False
 ):
     """
-    Runs a Bell sampling fidelity convergence experiment in parallel for all combinations of parameters. 
+    Runs a Bell sampling fidelity convergence experiment in parallel for all combinations of parameters.
     Each combination is run in a separate process.
     Arguments can be passed in as either a single instance or as a list and will be expanded.
     """
@@ -150,20 +150,20 @@ def bell_sampling_fidelity_convergence_experiment(
 
     # Create all combinations of the parameters
     combinations = list(product(graphs_list, err_models, fidelities, shots_list, repeats, stab_range_list))
-    
+
     print(f"Starting Bell random sampling experiment for {len(graphs_list)} graph(s), "
           f"{len(err_models)} error model(s), {len(fidelities)} fidelity value(s), "
           f"{len(shots_list)} shot setting(s), and {len(stab_range_list)} stabilizer range(s),"
           f"{num_repeats} times each.")
     print(f"Total combinations (jobs) to run: {len(combinations)}")
-    
+
     # Set up the partial function for the worker
     worker_partial = partial(
         _run_incremental_fidelity_worker,
         output_dir=output_dir,
         overwrite=overwrite
     )
-    
+
     # Set up and run the multiprocessing pool
     num_processes = max(1, os.cpu_count() - 2) # Leave some cores free
     print(f"Running on {num_processes} processes...")
@@ -187,7 +187,7 @@ def bell_sampling_fidelity_experiment(
     overwrite: bool = False
 ):
     """
-    Runs a Bell sampling fidelity experiment in parallel for all combinations of parameters. 
+    Runs a Bell sampling fidelity experiment in parallel for all combinations of parameters.
     Each combination is run in a separate process.
     Arguments can be passed in as either a single instance or as a list and will be expanded.
     """
@@ -204,12 +204,12 @@ def bell_sampling_fidelity_experiment(
 
     # Create all combinations of the parameters
     combinations = list(product(graphs_list, err_models, fidelities, shots_list, stabilizer_factors_list))
-    
+
     print(f"Starting Bell random sampling experiment for {len(graphs_list)} graph(s), "
           f"{len(err_models)} error model(s), {len(fidelities)} fidelity value(s), "
           f"{len(shots_list)} shot setting(s), and {len(stabilizer_factors_list)} stabilizer factor(s).")
     print(f"Total combinations (jobs) to run: {len(combinations)}")
-    
+
     # Set up the partial function for the worker
     worker_partial = partial(
         _run_bell_sampling_worker,
@@ -217,7 +217,7 @@ def bell_sampling_fidelity_experiment(
         output_dir=output_dir,
         overwrite=overwrite
     )
-    
+
     # Set up and run the multiprocessing pool
     num_processes = max(1, os.cpu_count() - 2) # Leave some cores free
     print(f"Running on {num_processes} processes...")
@@ -233,7 +233,7 @@ def _run_tomo_worker(combination: tuple[gs.GraphState, str, float, int], overlap
     """
     A single-process worker function for partial_tomo_experiment.
     'combination' is a tuple: (err, fid, total_shots)
-    
+
     Returns:
         A status string for logging.
     """
@@ -252,14 +252,14 @@ def _run_tomo_worker(combination: tuple[gs.GraphState, str, float, int], overlap
             exps = np.maximum(0, exps)
             diags = gs.get_diagonals_from_all_stabilizer_observables(g, exps)
             all_diags_for_combo.append(diags)
-            
+
         # Stack the results into a single 2D NumPy array
         stacked_diags = np.array(all_diags_for_combo) # shape (num_repeats, number_of_diagonals)
 
         # 5. Save the result
         np.save(filepath, stacked_diags)
         return f"Saved ({stacked_diags.shape}): {filename}"
-    
+
     except Exception as e:
         # Provide more context in the error message
         return f"Failed: {filename} with error: {e}"
@@ -282,7 +282,7 @@ def partial_tomo_experiment_parallelized(
         g (gs.GraphState): The graph state object.
         err_model (Union[str, List[str]]): A single error model string or a list of them.
         fidelity (Union[float, Iterable[float]]): A single fidelity value or an iterable.
-        total_shots (Union[int, Iterable[int]]): A single total_shot (count) value, 
+        total_shots (Union[int, Iterable[int]]): A single total_shot (count) value,
                                                  or an iterable of values.
         num_repeats (int): The number of times to repeat the experiment
                            for each parameter combination.
@@ -303,11 +303,11 @@ def partial_tomo_experiment_parallelized(
 
     # Create all combinations of the parameters
     combinations = list(product(graphs, err_models, fidelities, shots_list))
-    
+
     print(f"Starting tomography experiment for {len(graphs)} graphs ({len(err_models)} error model(s), "
           f"{len(fidelities)} fidelity value(s), and {len(shots_list)} shot setting(s).")
     print(f"Total combinations (jobs) to run: {len(combinations)}")
-    
+
     # Set up the partial function for the worker
     worker_partial = partial(
         _run_tomo_worker,
@@ -316,7 +316,7 @@ def partial_tomo_experiment_parallelized(
         output_dir=output_dir,
         overwrite=overwrite
     )
-    
+
     # Set up and run the multiprocessing pool
     num_processes = max(1, os.cpu_count() - 2) # Leave some cores free
     print(f"Running on {num_processes} processes...")
@@ -328,9 +328,9 @@ def partial_tomo_experiment_parallelized(
 
     _print_statistics_for_parallelized_experiments(results)
 
-def _run_bell_sampling_diagonal_worker(combination: tuple, g: gs.GraphState, num_repeats: int, output_dir: str, overwrite: bool) -> str:
+def _run_bell_sampling_diagonal_worker(combination: tuple, num_repeats: int, output_dir: str, overwrite: bool) -> str:
     # Unpack the combination tuple
-    err, fid, shots = combination
+    g, err, fid, shots = combination
 
     # Construct filename and check for overwrite
     filename = f"bell_diag_{g.n}q_F{fid:.3f}_err_{err}_shots_{shots}.npy"
@@ -363,7 +363,7 @@ def _run_bell_sampling_diagonal_worker(combination: tuple, g: gs.GraphState, num
     return f"Saved ({stacked_diags.shape}): {filename}"
 
 def bell_sampling_diagonal_experiment(
-    g: gs.GraphState,
+    g: Union[gs.GraphState, List[gs.GraphState]],
     err_model: Union[str, List[str]],
     fidelity: Union[float, Iterable[float]],
     num_shots: Union[int, Iterable[int]],
@@ -371,6 +371,7 @@ def bell_sampling_diagonal_experiment(
     output_dir: str,
     overwrite: bool,
 ):
+    graphs = [g] if isinstance(g, gs.GraphState) else list(g)
     err_models = [err_model] if isinstance(err_model, str) else list(err_model)
     fidelities = [fidelity] if isinstance(fidelity, (float, int)) else list(fidelity)
     shots_list = [num_shots] if isinstance(num_shots, int) else list(num_shots)
@@ -380,20 +381,19 @@ def bell_sampling_diagonal_experiment(
     print(f"Saving experiment data to: '{output_dir}/'")
 
     # Create all combinations of the parameters
-    combinations = list(product(err_models, fidelities, shots_list))
-    
-    print(f"Starting Bell diagonal experiment for {g.n} qubits, {len(err_models)} error model(s), {len(fidelities)} fidelity value(s), and {len(shots_list)} shot setting(s).")
+    combinations = list(product(graphs, err_models, fidelities, shots_list))
+
+    print(f"Starting Bell diagonal experiment for {len(graphs)} graphs, {len(err_models)} error model(s), {len(fidelities)} fidelity value(s), and {len(shots_list)} shot setting(s).")
     print(f"Starting experiment for {len(combinations)} parameter combinations...")
-    
+
     # Set up the partial function for the worker
     worker_partial = partial(
         _run_bell_sampling_diagonal_worker,
         num_repeats=num_repeats,
-        g=g,
         output_dir=output_dir,
         overwrite=overwrite
     )
-    
+
     # Set up and run the multiprocessing pool
     num_processes = max(1, os.cpu_count() - 2) # Leave some cores free
     print(f"Running on {num_processes} processes...")
@@ -455,19 +455,19 @@ def bell_diagonal_scalability_experiment(
 
     # Create all combinations of the parameters
     combinations = list(product(graphs_list, err_models, fidelities, shots_list, repeat_indices))
-    
+
     print(f"Starting Bell random sampling experiment for {len(graphs_list)} graph(s), "
           f"{len(err_models)} error model(s), {len(fidelities)} fidelity value(s), "
           f"{len(shots_list)} shot setting(s), and {num_repeats} trials.")
     print(f"Total combinations (jobs) to run: {len(combinations)}")
-    
+
     # Set up the partial function for the worker
     worker_partial = partial(
         _run_bell_sampling_diagonal_single_run_worker,
         output_dir=output_dir,
         overwrite=overwrite
     )
-    
+
     # Set up and run the multiprocessing pool
     num_processes = max(1, os.cpu_count() - 2) # Leave some cores free
     print(f"Running on {num_processes} processes...")

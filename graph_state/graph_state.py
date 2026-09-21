@@ -79,7 +79,7 @@ class GraphState:
         return hash(str(self.graph))
 
     def _populate_generators(self):
-        """enumerate all stabilizer generators as 
+        """enumerate all stabilizer generators as
             1. strings and store them to .stab_generators.
             2. int and store them to .int_stab_generators (1 for Z, 2 for X, and 0 for I).
         """
@@ -209,7 +209,7 @@ class GraphState:
 @lru_cache(maxsize=128)
 def get_true_diagonals(num_qubits: int, fidelity: float, error_model: str):
     """Returns the true diagonal vector in the graph-state basis.
-    
+
     Recall that the vector is independent to the underlying graph and only depends on the noise model.
     """
     n = num_qubits
@@ -218,12 +218,12 @@ def get_true_diagonals(num_qubits: int, fidelity: float, error_model: str):
     if error_model == "no-error":
         us[0] = 1
         return us
-    
+
     if error_model == "depolarizing":
         us[0] = fidelity
         us[1:] = (1 - fidelity) / (N - 1)
         return us
-    
+
     if error_model == "single-qubit-dephasing":
         p = 1 - (fidelity ** (1.0 / n))
         us = np.array(
@@ -233,7 +233,7 @@ def get_true_diagonals(num_qubits: int, fidelity: float, error_model: str):
             ]
         )
         return us
-    
+
     if error_model == "bimodal":
         us[0] = fidelity
         us[1] = 1 - fidelity
@@ -251,14 +251,14 @@ def bell_sampling(g: GraphState, error_model: str, fidelity: float, shots: int, 
     # TODO: write the output format of the samples
     _validate_error_model(error_model)
     _validate_fidelity(fidelity)
-    
+
     if error_model != "depolarizing":
         circuit = g.get_graph_state_circuit(0) + g.get_graph_state_circuit(g.n)
         circuit += g.get_noise_circuit(fidelity, error_model, 0) + g.get_noise_circuit(fidelity, error_model, g.n)
         circuit += g.get_bell_sampling_circuit()
         # return circuit
         return circuit.compile_sampler(seed=seed).sample(shots, bit_packed=True)
-    
+
     """error model must be depolarizing, we need to build 4 circuits:
     1. no error/no error
     2. no error/fully dephased
@@ -643,10 +643,10 @@ def dge_combined(
         return _post_process_dge_for_complete_graph_non_overlap(g, samples)
 
 
-def fwht(x: np.array, inverse: bool = False):
+def fwht(x: np.ndarray, inverse: bool = False):
     """
     Fast Walsh–Hadamard transform.
-    
+
     Taken from SPyRiT's source code, which in turn is adapted from Amit
     Portnoy's hadamard-transform library.
     """
@@ -672,6 +672,25 @@ def fwht(x: np.array, inverse: bool = False):
 
     return x
 
+def project_to_probability_simplex(v: np.ndarray, z: int = 1):
+    """Project a vector to the probability simplex.
+
+    Taken from Mathieu Blondel's simplex projection implementations.
+
+    See: "Large-scale Multiclass Support Vector Machine Training via Euclidean
+    Projection onto the Simplex", Mathieu Blondel, Akinori Fujino, and
+    Naonori Ueda. ICPR 2014.
+    """
+    n_features = v.shape[0]
+    u = np.sort(v)[::-1]
+    cssv = np.cumsum(u) - z
+    ind = np.arange(n_features) + 1
+    cond = u - cssv / ind > 0
+    rho = ind[cond][-1]
+    theta = cssv[cond][-1] / float(rho)
+    w = np.maximum(v - theta, 0)
+    return w
+
 
 def get_diagonals_from_all_stabilizer_observables(g: GraphState, expvals):
     N_fwhm = 1 << g.n  # 2**n_qubits, size of the FWHT vector
@@ -694,4 +713,8 @@ def get_diagonals_from_all_stabilizer_observables(g: GraphState, expvals):
 
     # Calculate the final diagonal values
     diagonals = transformed_coeffs / N_fwhm
+
+    # Project vector into probability simplex
+    diagonals = project_to_probability_simplex(diagonals)
+
     return diagonals
